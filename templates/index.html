@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Face Attendance</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="logo">◉</span>
+    <div>
+      <h1>Face Attendance</h1>
+      <p class="sub">Webcam recognition · YuNet + SFace + KNN</p>
+    </div>
+  </div>
+  <div class="top-status">
+    <span id="modelPill" class="pill">Model: checking…</span>
+    <span id="modePill" class="pill">Idle</span>
+  </div>
+</header>
+
+<main class="layout">
+  <!-- ======================= CAMERA ======================= -->
+  <section class="card camera-card">
+    <div class="video-wrap">
+      <img id="video" alt="Camera stream" hidden>
+      <div id="placeholder" class="placeholder">
+        <div class="ph-icon">📷</div>
+        <p>Camera is off</p>
+        <small>It opens when you add a student or start attendance.</small>
+      </div>
+      <div id="liveBadge" class="live-badge" hidden>● LIVE</div>
+    </div>
+
+    <div class="status-line">
+      <span id="statusMsg">Ready</span>
+    </div>
+    <div id="progressWrap" class="progress" hidden>
+      <div id="progressBar" class="progress-bar"></div>
+      <span id="progressText" class="progress-text"></span>
+    </div>
+
+    <div class="actions" id="idleActions">
+      <button class="btn primary" id="btnAdd">＋ Add New Student</button>
+      <button class="btn success" id="btnStart">▶ Start Attendance</button>
+      <button class="btn" id="btnDownload">⬇ Download Excel</button>
+    </div>
+    <div class="actions" id="attendanceActions" hidden>
+      <button class="btn danger wide" id="btnStop">■ Stop Attendance</button>
+    </div>
+    <div class="actions" id="registerActions" hidden>
+      <button class="btn primary" id="btnFinish">✔ Finish Now</button>
+      <button class="btn danger" id="btnCancel">✕ Cancel</button>
+    </div>
+    <div class="actions" id="trainingActions" hidden>
+      <div class="spinner"></div><span>Training the model, please wait…</span>
+    </div>
+  </section>
+
+  <!-- ======================= SIDE PANEL ======================= -->
+  <section class="card panel">
+    <nav class="tabs">
+      <button class="tab active" data-tab="live">Live Attendance</button>
+      <button class="tab" data-tab="students">Students <span id="studentCount" class="count">0</span></button>
+      <button class="tab" data-tab="reports">Reports</button>
+    </nav>
+
+    <!-- Live -->
+    <div class="tab-body" id="tab-live">
+      <div id="sessionInfo" class="session-info empty">No attendance session running.</div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>#</th><th>Student ID</th><th>Name</th><th>Course</th><th>Time</th><th>Score</th></tr></thead>
+          <tbody id="liveRows"><tr><td colspan="6" class="muted">Recognised students appear here.</td></tr></tbody>
+        </table>
+      </div>
+      <h3 class="small-head">Activity</h3>
+      <ul id="activity" class="activity"></ul>
+    </div>
+
+    <!-- Students -->
+    <div class="tab-body" id="tab-students" hidden>
+      <div class="toolbar">
+        <input id="studentSearch" type="search" placeholder="Search name, ID or course…">
+        <button class="btn small" id="btnRetrain" title="Rebuild the model from all images">↻ Retrain</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Student ID</th><th>Name</th><th>Course</th><th>Batch</th><th>Images</th><th>Registered</th><th></th></tr></thead>
+          <tbody id="studentRows"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Reports -->
+    <div class="tab-body" id="tab-reports" hidden>
+      <div class="toolbar">
+        <label>Date <input id="reportDate" type="date"></label>
+        <button class="btn small primary" id="btnDownloadDate">⬇ Excel for date</button>
+        <button class="btn small" id="btnDownloadAll">⬇ All dates</button>
+      </div>
+      <div id="dateChips" class="chips"></div>
+      <div id="reportSummary" class="report-summary"></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Session</th><th>Student ID</th><th>Name</th><th>Course</th><th>Status</th><th>Time</th><th>Score</th></tr></thead>
+          <tbody id="reportRows"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- ======================= MODALS ======================= -->
+<dialog id="addDialog">
+  <form id="addForm" method="dialog">
+    <h2>Add New Student</h2>
+    <p class="muted">Only one person should be in front of the camera. Get the student's consent before capturing.</p>
+    <div class="grid2">
+      <label>Student ID / Roll No *<input name="student_id" required maxlength="32" pattern="[A-Za-z0-9_\-]+" placeholder="e.g. CS2024-017"></label>
+      <label>Full name *<input name="name" required maxlength="80" placeholder="e.g. Anjali Menon"></label>
+      <label>Course *<input name="course" required maxlength="60" list="courseList" placeholder="e.g. Data Engineering"></label>
+      <label>Batch / Section<input name="batch" maxlength="40" placeholder="e.g. 2025-A"></label>
+      <label>Email<input name="email" type="email" maxlength="120" placeholder="optional"></label>
+      <label>Images to capture<input name="images" type="number" min="{{ min_images }}" max="1000" value="{{ default_images }}"></label>
+    </div>
+    <p id="addError" class="error" hidden></p>
+    <div class="dialog-actions">
+      <button type="button" class="btn" data-close>Cancel</button>
+      <button type="submit" class="btn primary">📷 Open Camera &amp; Capture</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="startDialog">
+  <form id="startForm" method="dialog">
+    <h2>Start Attendance</h2>
+    <div class="grid2">
+      <label>Course
+        <select name="course" id="courseSelect"><option value="">All courses</option></select>
+      </label>
+      <label>Auto-stop after (minutes)<input name="minutes" type="number" min="0" max="600" step="1" placeholder="blank = until you press Stop"></label>
+    </div>
+    <p class="muted">Students are marked present once recognised for several consecutive frames. Everyone in the course who is not recognised is marked absent when you stop.</p>
+    <p id="startError" class="error" hidden></p>
+    <div class="dialog-actions">
+      <button type="button" class="btn" data-close>Cancel</button>
+      <button type="submit" class="btn success">▶ Start</button>
+    </div>
+  </form>
+</dialog>
+
+<datalist id="courseList"></datalist>
+<div id="toasts" class="toasts"></div>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

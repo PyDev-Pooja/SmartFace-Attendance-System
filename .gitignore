@@ -1,0 +1,38 @@
+
+# Face images and personal data
+dataset/
+data/people.json
+
+# Generated attendance records
+attendance/*.xlsx
+attendance/*.csv
+
+# Trained face recognition model
+models/face_knn_model.npz
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Environment variables and secrets
+.env
+.env.*
+
+# Jupyter Notebook checkpoints
+.ipynb_checkpoints/
+
+# VS Code settings
+.vscode/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Attendance database
+data/attendance.db
+data/*.imported
